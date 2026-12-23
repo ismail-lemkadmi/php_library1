@@ -1,65 +1,50 @@
 <?php
-/**
- * ÉTAPE : Formulaire de connexion + Vérification PDO + Création de la session
- * ---------------------------------------------------------------------------
- * Ce fichier fait deux choses :
- * 1. Traiter le formulaire quand l'utilisateur clique sur "Se connecter" (POST)
- * 2. Afficher le formulaire HTML (GET)
- */
 
-// 1. Toujours démarrer la session en tout premier (avant le moindre HTML !)
 session_start();
 
-// 2. Si l'utilisateur est déjà connecté, on le redirige directement vers index.php
+
 if (isset($_SESSION['username'])) {
     header('Location: index.php');
     exit;
 }
 
-// 3. On inclut notre fichier de connexion PDO ($pdo devient disponible ici)
+
 require_once 'db.php';
 
-// Variable pour stocker un éventuel message d'erreur à afficher dans le HTML
+
 $error = '';
 
-// 4. On vérifie si le formulaire a été soumis (méthode POST)
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    // On récupère les champs du formulaire (trim supprime les espaces inutiles autour)
+   
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    // Vérification simple : les deux champs doivent être remplis
+    
     if ($username === '' || $password === '') {
         $error = "Veuillez remplir tous les champs.";
     } else {
-        // 5. REQUÊTE PRÉPARÉE (très important pour la sécurité !)
-        // On ne met JAMAIS directement $username dans la requête SQL -> protection contre l'injection SQL.
-        // On utilise un paramètre nommé (:username) qui sera envoyé séparément.
+        
         $sql  = "SELECT id, username, password FROM users WHERE username = :username";
         $stmt = $pdo->prepare($sql);
         $stmt->execute(['username' => $username]);
 
-        // 6. On récupère l'utilisateur trouvé (ou "false" s'il n'existe pas)
         $user = $stmt->fetch();
 
-        // 7. On vérifie que l'utilisateur existe ET que le mot de passe correspond au hash en BDD
-        // password_verify() compare le mot de passe tapé ("123456") avec le hash bcrypt stocké en base
         if ($user && password_verify($password, $user['password'])) {
 
-            // Bonne pratique : on régénère l'identifiant de session après une connexion réussie
+           
             session_regenerate_id(true);
 
-            // 8. On enregistre les infos de l'utilisateur dans $_SESSION
-            // Ces données resteront accessibles sur toutes les pages du site !
             $_SESSION['user_id']  = $user['id'];
             $_SESSION['username'] = $user['username'];
 
-            // 9. Redirection vers la page d'accueil protégée
+          
             header('Location: index.php');
             exit;
         } else {
-            // Pour la sécurité, on reste vague : on ne précise pas si c'est le nom ou le mot de passe qui est faux
+         
             $error = "Nom d'utilisateur ou mot de passe incorrect.";
         }
     }
